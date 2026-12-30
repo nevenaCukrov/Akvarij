@@ -1,70 +1,12 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<style>
-*{box-sizing:border-box}body{margin:0;padding:24px 24px 100px;background:#f1f5fa;color:#10294f;font-family:sans-serif}
-h1{font-size:40px;margin:8px 0}h2{font-size:20px;margin:24px 0 12px}p,small{color:#4a6080}
-.card,.hero{border-radius:20px;padding:14px;margin:8px 0;background:#fff;border:1px solid #d5e0ee}
-.hero{background:#10368c;color:#fff;border:0}.hero small{color:#cdd9f5}
-button,select,input{font:inherit;border-radius:12px;border:1px solid #d5e0ee;background:#fff;color:#10294f;padding:12px;width:100%;margin:4px 0}
-.p{background:#0f5b8c;color:#fff}.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
-.blue{background:#e8f0fd}.red{background:#fbecef}
-nav{position:fixed;left:0;right:0;bottom:0;background:#fff;display:flex;padding:10px;gap:10px}nav button{border:0}nav .on{background:#a8e6e8}
-.bar{height:14px;background:#4a66ad;border-radius:5px;position:relative;margin:12px 0 4px}.bar i{position:absolute;height:14px;border-radius:4px}
-#splash{position:fixed;inset:0;z-index:2;background:linear-gradient(160deg,#2b248c,#10368c 55%,#11858c);color:#fff;display:grid;place-content:center;text-align:center;font-size:24px}
-#splash[hidden]{display:none}
-</style>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js?v=5"></script>
+<link rel="stylesheet" href="style.css">
 <div id="splash"><h1>Akvarij</h1>Rasvjeta akvarija<p style="color:#a8e6e8;font-size:14px">Povezivanje s akvarijem…</p></div>
 <main id="m"></main>
 <nav id="n"></nav>
-<script>
-const $=id=>document.getElementById(id),LOOPS=['Jutarnji ciklus','Večernji ciklus'],COL=['#7fd8c4','#bcb4f5'];
-let tab='Home',sel=0,st=null,loaded=false;
-let steps=[[0,'Zora',0,65,10,15,0,25,8,17],[0,'Dnevno svjetlo',65,100,5,15,25,60,5,15],[1,'Zalazak',65,10,15,15,25,5,15,15]];
-let times=[[0,480,660],[1,1080,1260]];
-const hm=v=>String(v/60|0).padStart(2,'0')+':'+String(v%60).padStart(2,'0'),min=s=>s.split(':')[0]*60+ +s.split(':')[1];
-const gen=()=>steps.map(s=>['S',s[0],...s.slice(2),s[1].replace(/[,\n]/g,' ')].join()).concat(times.map(t=>'T,'+t.join())).join('\n');
-function parse(c){steps=[];times=[];c.trim().split('\n').forEach(l=>{const a=l.split(',');
-  a[0]=='S'?steps.push([+a[1],a[10],...a.slice(2,10).map(Number)]):a[0]=='T'&&times.push(a.slice(1).map(Number))})}
-let client;
-function setup(){const host=prompt('EMQX adresa (bez https://)',localStorage.host||''),user=prompt('Korisničko ime',localStorage.user||''),pass=prompt('Lozinka','');
-  if(host&&user&&pass){Object.assign(localStorage,{host:host.trim(),user,pass});location.reload()}}
-function load(){$('splash').hidden=true;draw();if(!localStorage.host)return;
-  client=mqtt.connect('wss://'+localStorage.host+':8084/mqtt',{username:localStorage.user,password:localStorage.pass});
-  client.on('connect',()=>{client.subscribe(['akvarij/cfg','akvarij/status'],{qos:1});
-    setTimeout(()=>{if(!loaded){loaded=true;save()}},4000)});
-  client.on('message',(t,m)=>{const v=String(m);
-    if(t=='akvarij/status'){st=v=='offline'?null:JSON.parse(v);if(tab=='Home')draw()}
-    else{loaded=true;if(v!=gen()){parse(v);draw()}}});
-  client.on('close',()=>{st=null;if(tab=='Home')draw()})}
-function save(){if(!loaded||!client.connected)return alert('Nije spremljeno. Provjerite vezu.');
-  client.publish('akvarij/cfg',gen(),{qos:1,retain:true})}
-function cmd(c){if(!st||!client.connected)return alert('Akvarij nije dostupan.');client.publish('akvarij/cmd',c,{qos:1})}
-const btn=(t,f,c='')=>`<button class="${c}" onclick="${f}">${t}</button>`;
-function field(label,i,k){return `<label><small>${label}</small><input type="number" min="0" max="${k%4<2?100:600}" value="${steps[i][k+2]}" onchange="setv(${i},${k},this)"></label>`}
-function setv(i,k,e){steps[i][k+2]=Math.min(+e.max,Math.max(0,Math.round(+e.value)));save()}
-function light(i,name,c,k){return `<div class="card ${c}"><b>${name}</b><div class="row">${field('Početak %',i,k)}${field('Kraj %',i,k+1)}</div><div class="row">${field('Prijelaz min',i,k+2)}${field('Zadržavanje min',i,k+3)}</div></div>`}
-function addStep(){steps.push([sel,'Novi korak',0,50,5,10,0,20,5,10]);save();draw()}
-function addTime(){const t=[+$('l').value,min($('a').value),min($('b').value)];if(!(t[2]>t[1]))return alert('Kraj mora biti nakon početka.');times.push(t);save();draw()}
-function setIp(){const v=prompt('IP adresa akvarija',ip);if(v){ip=localStorage.ip=v.trim();location.reload()}}
-const opts=()=>LOOPS.map((n,i)=>`<option value="${i}" ${i==sel?'selected':''}>${n}</option>`).join('');
-function draw(){
-  let h='';
-  if(tab=='Home'){const next=[...times].sort((a,b)=>wait(a)-wait(b))[0];
-    h=`<h1>Moj akvarij</h1>${btn(st?'● Povezano':'○ Nije povezano','setIp()')}
-    <div class="hero"><small>Stanje rasvjete</small><h2>${!st?'Nepoznato':st.b||st.r?'Svjetla rade':'Svjetla su ugašena'}</h2><div class="row"><span>Plavo ${st?st.b:'–'} %</span><span>Crveno ${st?st.r:'–'} %</span></div></div>
-    <h2>Ručna kontrola</h2><div class="row">${btn('☼ Upali svjetla',"cmd('on')",'p')}${btn('⏻ Ugasi svjetla',"cmd('off')")}</div>
-    <h2>Sljedeći termin</h2><div class="card">${next?`<b>${LOOPS[next[0]]}</b><br>${hm(next[1])} – ${hm(next[2])}`:'Dodajte termin u Timeru.'}</div>`}
-  if(tab=='Loop'){
-    h=`<h1>Loop</h1><p>Složite redoslijed promjena rasvjete.</p><div class="hero"><select onchange="sel=+this.value;draw()">${opts()}</select>
-    <small>${st&&st.run?'Radi: '+LOOPS[st.loop]:'Zaustavljen'}</small><div class="row">${btn('▷ Pokreni loop',"cmd('start '+sel)",'p')}${btn('□ Zaustavi loop',"cmd('stop')")}</div></div><h2>Koraci ciklusa</h2>`;
-    steps.forEach((s,i)=>{if(s[0]==sel)h+=`<details class="card" id="d${i}"><summary><b>${s[1].replace(/</g,'&lt;')}</b></summary>${light(i,'Plavo svjetlo','blue',0)}${light(i,'Crveno svjetlo','red',4)}${btn('Obriši korak',`steps.splice(${i},1);save();draw()`)}</details>`});
-    h+=btn('+ Dodaj korak','addStep()')}
-  if(tab=='Timer'){
-    h=`<h1>Timer</h1><p>Postavite kada se ciklusi vrte tijekom dana.</p><div class="hero"><b>Dnevni pregled</b><div class="bar">${times.map(t=>`<i style="left:${t[1]/14.4}%;width:${(t[2]-t[1])/14.4}%;background:${COL[t[0]]}"></i>`).join('')}</div><small class="row"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></small></div>
-    <h2>Novi termin</h2><div class="card"><select id="l">${opts()}</select><div class="row"><label>Od<input type="time" id="a" value="12:00"></label><label>Do<input type="time" id="b" value="14:00"></label></div>${btn('+ Spremi termin','addTime()','p')}</div><h2>Spremljeni termini</h2>`+
-    times.map((t,i)=>`<div class="card row"><span><b>${LOOPS[t[0]]}</b><br>${hm(t[1])} – ${hm(t[2])}</span>${btn('Obriši',`times.splice(${i},1);save();draw()`)}</div>`).join('')}
-  $('m').innerHTML=h;
-  $('n').innerHTML=['Loop','Home','Timer'].map(t=>btn(t,`tab='${t}';draw()`,t==tab?'on':'')).join('')}
-function wait(t){const d=new Date();return (t[1]-d.getHours()*60-d.getMinutes()+1440)%1440}
-load();
-</script>
+<script src="app.js?v=5"></script>
+<script src="connection.js?v=5"></script>
+<script src="home.js?v=5"></script>
+<script src="loop.js?v=5"></script>
+<script src="timer.js?v=5"></script>
+<script>load();</script>
