@@ -1,0 +1,38 @@
+{
+ "name": "Akvarij",
+ "short_name": "Akvarij",
+ "id": "/Akvarij/",
+ "start_url": "/Akvarij/",
+ "scope": "/Akvarij/",
+ "display": "standalone",
+ "orientation": "portrait",
+ "lang": "hr",
+ "background_color": "#10368c",
+ "theme_color": "#10368c",
+ "icons": [
+  {
+   "src": "logo-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "logo-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "logo-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "logo-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
